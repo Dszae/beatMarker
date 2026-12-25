@@ -29,10 +29,6 @@ function evalScript(script) {
   });
 }
 
-function escapeForExtendScript(value) {
-  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-}
-
 async function getTarget() {
   const raw = await evalScript("getTargetInfo()");
   const target = JSON.parse(raw);
