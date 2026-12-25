@@ -107,6 +107,7 @@ analyzeButton.addEventListener("click", async () => {
   try {
     detection = detectBeats(decodedBuffer, Number(bpmInput.value), Number(sensitivityInput.value));
     drawWaveform(decodedBuffer, detection.beats.map((beat) => beat.time));
+    if (!detection.beats.length) throw new Error("No beats found in this audio.");
     bpmInput.value = detection.bpm.toFixed(1);
     writeButton.disabled = false;
     setStatus(`${detection.beats.length} beats found at ${detection.bpm.toFixed(1)} BPM.`, "ready");

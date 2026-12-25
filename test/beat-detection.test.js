@@ -52,3 +52,7 @@ const silence = (samples) => ({ sampleRate: SAMPLE_RATE, duration: samples / SAM
 test("audio shorter than one analysis window gives a clear error", () => {
   assert.throws(() => detectBeats(silence(800), 0, 0.5), /too short/);
 });
+
+test("silence gives no tempo and no beats", () => {
+  assert.deepStrictEqual(detectBeats(silence(SAMPLE_RATE * 10), 0, 0.5), { bpm: null, beats: [], onsetPeaks: [] });
+});

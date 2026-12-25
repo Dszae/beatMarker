@@ -125,7 +125,8 @@ function detectBeats(buffer, bpmOverride, sensitivity) {
   const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
   const threshold = mean + Math.sqrt(variance) * (1.7 - sensitivity * 0.9);
   const peaks = findOnsetPeaks(onset, threshold);
-  let firstBeat = peaks[0] || 0;
+  if (!peaks.length) return { bpm: null, beats: [], onsetPeaks: [] };
+  let firstBeat = peaks[0];
   if (peaks.length > 1) {
     const phaseCandidates = peaks.slice(0, 12);
     let bestPhase = phaseCandidates[0];
