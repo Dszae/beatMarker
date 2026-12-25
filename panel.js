@@ -102,12 +102,19 @@ analyzeButton.addEventListener("click", async () => {
   analyzeButton.disabled = true;
   setStatus("Finding transients and locking the beat grid...");
   await new Promise((resolve) => setTimeout(resolve, 20));
-  detection = detectBeats(decodedBuffer, Number(bpmInput.value), Number(sensitivityInput.value));
-  drawWaveform(decodedBuffer, detection.beats.map((beat) => beat.time));
-  bpmInput.value = detection.bpm.toFixed(1);
-  writeButton.disabled = false;
-  setStatus(`${detection.beats.length} beats found at ${detection.bpm.toFixed(1)} BPM.`, "ready");
-  analyzeButton.disabled = false;
+  detection = null;
+  writeButton.disabled = true;
+  try {
+    detection = detectBeats(decodedBuffer, Number(bpmInput.value), Number(sensitivityInput.value));
+    drawWaveform(decodedBuffer, detection.beats.map((beat) => beat.time));
+    bpmInput.value = detection.bpm.toFixed(1);
+    writeButton.disabled = false;
+    setStatus(`${detection.beats.length} beats found at ${detection.bpm.toFixed(1)} BPM.`, "ready");
+  } catch (error) {
+    setStatus(error.message, "error");
+  } finally {
+    analyzeButton.disabled = false;
+  }
 });
 
 writeButton.addEventListener("click", async () => {
