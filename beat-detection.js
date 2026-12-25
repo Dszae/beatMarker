@@ -47,6 +47,7 @@ function createOnsetEnvelope(buffer) {
   const hop = 256;
   const bins = size / 2;
   const frames = Math.floor((samples.length - size) / hop);
+  if (frames < 1) throw new Error("This clip is too short to analyze.");
   const envelope = new Float32Array(frames);
   const previous = new Float32Array(bins);
   for (let frame = 0; frame < frames; frame += 1) {

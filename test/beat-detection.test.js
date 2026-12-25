@@ -46,3 +46,9 @@ test("with the tempo entered, beat markers land within 3 ms of the clicks", () =
     assert.ok(Math.abs(error) < 0.003, `marker ${(error * 1000).toFixed(1)} ms from its click`);
   }
 });
+
+const silence = (samples) => ({ sampleRate: SAMPLE_RATE, duration: samples / SAMPLE_RATE, getChannelData: () => new Float32Array(samples) });
+
+test("audio shorter than one analysis window gives a clear error", () => {
+  assert.throws(() => detectBeats(silence(800), 0, 0.5), /too short/);
+});
