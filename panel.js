@@ -80,8 +80,11 @@ async function loadFile(file) {
   writeButton.disabled = true;
   setStatus("Decoding audio...");
   const context = new AudioContext();
-  decodedBuffer = await context.decodeAudioData(await file.arrayBuffer());
-  await context.close();
+  try {
+    decodedBuffer = await context.decodeAudioData(await file.arrayBuffer());
+  } finally {
+    await context.close();
+  }
   fileName.textContent = `${file.name} | ${decodedBuffer.duration.toFixed(2)}s`;
   drawWaveform(decodedBuffer);
   analyzeButton.disabled = false;

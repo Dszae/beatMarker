@@ -53,3 +53,10 @@ test("loading another file discards the previous file's beats", async () => {
   assert.strictEqual(panel.element("#write").disabled, true);
   assert.strictEqual(panel.element("#analyze").disabled, false);
 });
+
+test("a file that can't be decoded still closes its audio context", async () => {
+  const panel = openPanel();
+  await panel.load("broken.wav", "broken");
+  assert.strictEqual(panel.element("#status").textContent, "Unable to decode audio data");
+  assert.strictEqual(panel.decoders[0].closed, true);
+});
