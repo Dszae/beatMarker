@@ -60,3 +60,13 @@ test("a file that can't be decoded still closes its audio context", async () => 
   assert.strictEqual(panel.element("#status").textContent, "Unable to decode audio data");
   assert.strictEqual(panel.decoders[0].closed, true);
 });
+
+test("the detected tempo doesn't become an override for the next analysis", async () => {
+  const overrides = [];
+  const panel = openPanel({ detect: (buffer, bpm) => { overrides.push(bpm); return twoBeats(); } });
+  await panel.load("song.wav");
+  await panel.analyze();
+  await panel.analyze();
+  assert.deepStrictEqual(overrides, [0, 0]);
+  assert.strictEqual(panel.element("#bpm").placeholder, "Auto (128.0)");
+});
