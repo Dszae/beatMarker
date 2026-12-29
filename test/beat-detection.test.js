@@ -56,3 +56,11 @@ test("audio shorter than one analysis window gives a clear error", () => {
 test("silence gives no tempo and no beats", () => {
   assert.deepStrictEqual(detectBeats(silence(SAMPLE_RATE * 10), 0, 0.5), { bpm: null, beats: [], onsetPeaks: [] });
 });
+
+test("beats in the right channel only are found", () => {
+  const { clicks, buffer } = clickTrack(120);
+  const right = buffer.getChannelData();
+  const left = new Float32Array(right.length);
+  const stereo = { ...buffer, numberOfChannels: 2, getChannelData: (channel) => (channel === 0 ? left : right) };
+  assert.strictEqual(detectBeats(stereo, 0, 0.5).onsetPeaks.length, clicks.length);
+});

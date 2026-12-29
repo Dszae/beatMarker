@@ -42,11 +42,12 @@ function fftReal(input) {
 }
 
 function createOnsetEnvelope(buffer) {
-  const samples = buffer.getChannelData(0);
+  const channels = Array.from({ length: buffer.numberOfChannels || 1 }, (_, i) => buffer.getChannelData(i));
+  const sampleCount = channels[0].length;
   const size = 1024;
   const hop = 256;
   const bins = size / 2;
-  const frames = Math.floor((samples.length - size) / hop);
+  const frames = Math.floor((sampleCount - size) / hop);
   if (frames < 1) throw new Error("This clip is too short to analyze.");
   const envelope = new Float32Array(frames);
   const previous = new Float32Array(bins);
@@ -54,7 +55,9 @@ function createOnsetEnvelope(buffer) {
     const offset = frame * hop;
     const input = new Float32Array(size);
     for (let i = 0; i < size; i += 1) {
-      input[i] = samples[offset + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (size - 1)));
+      let sample = 0;
+      for (const channel of channels) sample += channel[offset + i];
+      input[i] = sample / channels.length * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (size - 1)));
     }
     const spectrum = fftReal(input);
     let flux = 0;
