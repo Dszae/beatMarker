@@ -56,3 +56,23 @@ test("audio shorter than one analysis window gives a clear error", () => {
 test("silence gives no tempo and no beats", () => {
   assert.deepStrictEqual(detectBeats(silence(SAMPLE_RATE * 10), 0, 0.5), { bpm: null, beats: [], onsetPeaks: [] });
 });
+
+test("beats in the right channel only are found", () => {
+  const { clicks, buffer } = clickTrack(120);
+  const right = buffer.getChannelData();
+  const left = new Float32Array(right.length);
+  const stereo = { ...buffer, numberOfChannels: 2, getChannelData: (channel) => (channel === 0 ? left : right) };
+  assert.strictEqual(detectBeats(stereo, 0, 0.5).onsetPeaks.length, clicks.length);
+});
+
+for (const bpm of [100, 120, 128, 140]) {
+  test(`${bpm} BPM on auto stays within one 30 fps frame for three minutes`, () => {
+    const { clicks, buffer } = clickTrack(bpm, 180);
+    const { beats } = detectBeats(buffer, 0, 0.5);
+    assert.ok(beats.length >= clicks.length);
+    for (const beat of beats.filter((b) => b.time < clicks[clicks.length - 1] + 0.1)) {
+      const error = beat.time - nearest(clicks, beat.time);
+      assert.ok(Math.abs(error) < 1 / 30, `marker at ${beat.time.toFixed(1)} s is ${(error * 1000).toFixed(0)} ms off`);
+    }
+  });
+}

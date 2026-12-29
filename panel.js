@@ -25,7 +25,10 @@ function evalScript(script) {
       reject(new Error("Open this panel inside After Effects."));
       return;
     }
-    window.__adobe_cep__.evalScript(script, (result) => resolve(result));
+    window.__adobe_cep__.evalScript(script, (result) => {
+      if (result === "EvalScript error.") reject(new Error("After Effects couldn't run the panel's script. Reopen the panel and try again."));
+      else resolve(result);
+    });
   });
 }
 
@@ -74,10 +77,17 @@ function drawWaveform(buffer, beatTimes = []) {
 }
 
 async function loadFile(file) {
+  decodedBuffer = null;
+  detection = null;
+  analyzeButton.disabled = true;
+  writeButton.disabled = true;
   setStatus("Decoding audio...");
   const context = new AudioContext();
-  decodedBuffer = await context.decodeAudioData(await file.arrayBuffer());
-  await context.close();
+  try {
+    decodedBuffer = await context.decodeAudioData(await file.arrayBuffer());
+  } finally {
+    await context.close();
+  }
   fileName.textContent = `${file.name} | ${decodedBuffer.duration.toFixed(2)}s`;
   drawWaveform(decodedBuffer);
   analyzeButton.disabled = false;
@@ -104,7 +114,7 @@ analyzeButton.addEventListener("click", async () => {
     detection = detectBeats(decodedBuffer, Number(bpmInput.value), Number(sensitivityInput.value));
     drawWaveform(decodedBuffer, detection.beats.map((beat) => beat.time));
     if (!detection.beats.length) throw new Error("No beats found in this audio.");
-    bpmInput.value = detection.bpm.toFixed(1);
+    bpmInput.placeholder = `Auto (${detection.bpm.toFixed(1)})`;
     writeButton.disabled = false;
     setStatus(`${detection.beats.length} beats found at ${detection.bpm.toFixed(1)} BPM.`, "ready");
   } catch (error) {
@@ -122,7 +132,7 @@ writeButton.addEventListener("click", async () => {
     const payload = JSON.stringify({
       bpm: detection.bpm,
       replaceExisting: $("#replace").checked,
-      beats: detection.beats.map((beat) => ({ time: Math.max(0, beat.time + offset) }))
+      beats: detection.beats.map((beat) => ({ time: beat.time + offset })).filter((beat) => beat.time >= 0)
     }).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     const result = JSON.parse(await evalScript(`writeBeatMarkers('${payload}')`));
     if (!result.ok) throw new Error(result.message);

@@ -42,11 +42,12 @@ function fftReal(input) {
 }
 
 function createOnsetEnvelope(buffer) {
-  const samples = buffer.getChannelData(0);
+  const channels = Array.from({ length: buffer.numberOfChannels || 1 }, (_, i) => buffer.getChannelData(i));
+  const sampleCount = channels[0].length;
   const size = 1024;
   const hop = 256;
   const bins = size / 2;
-  const frames = Math.floor((samples.length - size) / hop);
+  const frames = Math.floor((sampleCount - size) / hop);
   if (frames < 1) throw new Error("This clip is too short to analyze.");
   const envelope = new Float32Array(frames);
   const previous = new Float32Array(bins);
@@ -54,7 +55,9 @@ function createOnsetEnvelope(buffer) {
     const offset = frame * hop;
     const input = new Float32Array(size);
     for (let i = 0; i < size; i += 1) {
-      input[i] = samples[offset + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (size - 1)));
+      let sample = 0;
+      for (const channel of channels) sample += channel[offset + i];
+      input[i] = sample / channels.length * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (size - 1)));
     }
     const spectrum = fftReal(input);
     let flux = 0;
@@ -80,9 +83,13 @@ function estimateBpm(onset) {
   const maxLag = Math.ceil(60 / 60 * onset.sampleRate / onset.hop);
   let bestLag = minLag;
   let bestScore = -Infinity;
-  for (let lag = minLag; lag <= maxLag; lag += 1) {
+  const scoreAt = (lag) => {
     let score = 0;
     for (let i = lag; i < values.length; i += 1) score += values[i] * values[i - lag];
+    return score;
+  };
+  for (let lag = minLag; lag <= maxLag; lag += 1) {
+    let score = scoreAt(lag);
     const bpm = 60 * onset.sampleRate / onset.hop / lag;
     const octaveBias = bpm < 80 ? 0.92 : bpm > 160 ? 0.96 : 1;
     score *= octaveBias;
@@ -91,7 +98,34 @@ function estimateBpm(onset) {
       bestLag = lag;
     }
   }
-  return 60 * onset.sampleRate / onset.hop / bestLag;
+  // The true lag usually falls between two hops: take the top of the parabola
+  // through the best score and its neighbours.
+  const [before, peak, after] = [bestLag - 1, bestLag, bestLag + 1].map(scoreAt);
+  const curve = before - 2 * peak + after;
+  const shift = curve < 0 ? Math.max(-0.5, Math.min(0.5, (before - after) / (2 * curve))) : 0;
+  return 60 * onset.sampleRate / onset.hop / (bestLag + shift);
+}
+
+// Least-squares fit of time = first + k * interval over the onsets that sit near
+// the grid. Working outwards from the first onsets keeps a small tempo error from
+// growing past half a beat before it is corrected.
+function fitGrid(peaks, first, interval) {
+  let fit = { first, interval };
+  for (let count = 8; ; count *= 2) {
+    const points = [];
+    for (const time of peaks.slice(0, count)) {
+      const beat = Math.round((time - fit.first) / fit.interval);
+      if (Math.abs(time - fit.first - beat * fit.interval) < fit.interval * 0.3) points.push([beat, time]);
+    }
+    const meanBeat = points.reduce((sum, [beat]) => sum + beat, 0) / points.length;
+    const meanTime = points.reduce((sum, [, time]) => sum + time, 0) / points.length;
+    const spread = points.reduce((sum, [beat]) => sum + (beat - meanBeat) ** 2, 0);
+    if (points.length >= 4 && spread > 0) {
+      const slope = points.reduce((sum, [beat, time]) => sum + (beat - meanBeat) * (time - meanTime), 0) / spread;
+      fit = { first: meanTime - slope * meanBeat, interval: slope };
+    }
+    if (count >= peaks.length) return fit;
+  }
 }
 
 // Onset times, one per onset. The 5-frame smoothing turns a flux spike into a
@@ -118,8 +152,8 @@ function findOnsetPeaks(onset, threshold) {
 function detectBeats(buffer, bpmOverride, sensitivity) {
   const onset = createOnsetEnvelope(buffer);
   const estimatedBpm = estimateBpm(onset);
-  const bpm = bpmOverride > 0 ? bpmOverride : estimatedBpm;
-  const interval = 60 / bpm;
+  let bpm = bpmOverride > 0 ? bpmOverride : estimatedBpm;
+  let interval = 60 / bpm;
   const values = onset.values;
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
@@ -139,6 +173,12 @@ function detectBeats(buffer, bpmOverride, sensitivity) {
       }
       if (score > bestScore) { bestScore = score; bestPhase = candidate; }
     });
+    if (!(bpmOverride > 0)) {
+      const fit = fitGrid(peaks, bestPhase, interval);
+      bestPhase = fit.first;
+      interval = fit.interval;
+      bpm = 60 / interval;
+    }
     // A single onset is only timed to the nearest analysis hop (about 6 ms), so
     // the grid is shifted by the mean offset of every onset that lands near it.
     const residuals = [];
