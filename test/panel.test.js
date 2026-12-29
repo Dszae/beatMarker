@@ -80,3 +80,9 @@ test("a negative offset drops the beats it moves before the start", async () => 
   const script = panel.scripts.find((text) => text.startsWith("writeBeatMarkers"));
   assert.deepStrictEqual(JSON.parse(script.slice(script.indexOf("'") + 1, script.lastIndexOf("'"))).beats, [{ time: 0.25 }]);
 });
+
+test("a script error in After Effects gives a readable message", async () => {
+  const panel = openPanel({ host: { clearBeatMarkers: "EvalScript error." } });
+  await panel.element("#clear").click();
+  assert.match(panel.element("#status").textContent, /couldn't run the panel's script/);
+});

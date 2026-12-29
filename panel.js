@@ -25,7 +25,10 @@ function evalScript(script) {
       reject(new Error("Open this panel inside After Effects."));
       return;
     }
-    window.__adobe_cep__.evalScript(script, (result) => resolve(result));
+    window.__adobe_cep__.evalScript(script, (result) => {
+      if (result === "EvalScript error.") reject(new Error("After Effects couldn't run the panel's script. Reopen the panel and try again."));
+      else resolve(result);
+    });
   });
 }
 
