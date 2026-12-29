@@ -74,6 +74,10 @@ function drawWaveform(buffer, beatTimes = []) {
 }
 
 async function loadFile(file) {
+  decodedBuffer = null;
+  detection = null;
+  analyzeButton.disabled = true;
+  writeButton.disabled = true;
   setStatus("Decoding audio...");
   const context = new AudioContext();
   decodedBuffer = await context.decodeAudioData(await file.arrayBuffer());
