@@ -31,14 +31,14 @@ const payload = JSON.stringify({ bpm: 120, replaceExisting: false, beats: [{ tim
 test("layer markers are placed in composition time, after the layer's start", () => {
   // An audio layer that starts 5 s into the composition: the beat 0.5 s into the
   // file plays at 5.5 s in the composition.
-  const layer = { name: "Song", canSetAudio: true, startTime: 5, stretch: 100, marker: markerProperty() };
+  const layer = { name: "Song", hasAudio: true, startTime: 5, stretch: 100, marker: markerProperty() };
   const { context } = aeWith({ layer });
   assert.strictEqual(JSON.parse(context.writeBeatMarkers(payload)).ok, true);
   assert.deepStrictEqual(layer.marker.placed.map((m) => m.time), [5.5, 6.0]);
 });
 
 test("a time-stretched layer stretches the beat times with it", () => {
-  const layer = { name: "Song", canSetAudio: true, startTime: 2, stretch: 200, marker: markerProperty() };
+  const layer = { name: "Song", hasAudio: true, startTime: 2, stretch: 200, marker: markerProperty() };
   const { context } = aeWith({ layer });
   context.writeBeatMarkers(payload);
   assert.deepStrictEqual(layer.marker.placed.map((m) => m.time), [3, 4]);

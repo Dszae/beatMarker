@@ -6,7 +6,7 @@ function getActiveTarget() {
     result.comp = app.project.activeItem;
     var selected = result.comp.selectedLayers;
     for (var i = 0; i < selected.length; i++) {
-        if (selected[i].canSetAudio) {
+        if (selected[i].hasAudio) {
             result.layer = selected[i];
             break;
         }
