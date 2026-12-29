@@ -129,7 +129,7 @@ writeButton.addEventListener("click", async () => {
     const payload = JSON.stringify({
       bpm: detection.bpm,
       replaceExisting: $("#replace").checked,
-      beats: detection.beats.map((beat) => ({ time: Math.max(0, beat.time + offset) }))
+      beats: detection.beats.map((beat) => ({ time: beat.time + offset })).filter((beat) => beat.time >= 0)
     }).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     const result = JSON.parse(await evalScript(`writeBeatMarkers('${payload}')`));
     if (!result.ok) throw new Error(result.message);

@@ -70,3 +70,13 @@ test("the detected tempo doesn't become an override for the next analysis", asyn
   assert.deepStrictEqual(overrides, [0, 0]);
   assert.strictEqual(panel.element("#bpm").placeholder, "Auto (128.0)");
 });
+
+test("a negative offset drops the beats it moves before the start", async () => {
+  const panel = openPanel({ detect: () => ({ bpm: 120, beats: [{ time: 0.25 }, { time: 0.75 }], onsetPeaks: [0.25, 0.75] }) });
+  await panel.load("song.wav");
+  await panel.analyze();
+  panel.element("#offset").value = "-500";
+  await panel.element("#write").click();
+  const script = panel.scripts.find((text) => text.startsWith("writeBeatMarkers"));
+  assert.deepStrictEqual(JSON.parse(script.slice(script.indexOf("'") + 1, script.lastIndexOf("'"))).beats, [{ time: 0.25 }]);
+});
